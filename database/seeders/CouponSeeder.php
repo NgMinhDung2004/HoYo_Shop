@@ -64,6 +64,30 @@ class CouponSeeder extends Seeder
                 'ends_at' => $now->copy()->addDays(30),
                 'is_active' => true,
             ],
+            [
+                'code' => 'SALE10',
+                'name' => 'Giảm 10% (SALE10)',
+                'type' => 'percent',
+                'value' => 10,
+                'min_subtotal' => null,
+                'max_discount' => null,
+                'usage_limit' => 1000,
+                'starts_at' => null,
+                'ends_at' => null,
+                'is_active' => true,
+            ],
+            [
+                'code' => 'GIAM50K',
+                'name' => 'Giảm 50.000đ (GIAM50K)',
+                'type' => 'fixed',
+                'value' => 50000,
+                'min_subtotal' => null,
+                'max_discount' => null,
+                'usage_limit' => 1000,
+                'starts_at' => null,
+                'ends_at' => null,
+                'is_active' => true,
+            ],
         ];
 
         foreach ($samples as $s) {

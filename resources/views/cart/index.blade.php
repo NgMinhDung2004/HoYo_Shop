@@ -132,7 +132,7 @@
                                     type="text"
                                     name="discount_code"
                                     class="form-control form-control-sm"
-                                    placeholder="Ví dụ: SALE10, GIAM50K"
+                                    placeholder="Ví dụ: WELCOME10, VIP20, SAVE50K, SEASON15"
                                     value="{{ $discountCodeValue }}"
                                 >
                                 @error('discount_code')

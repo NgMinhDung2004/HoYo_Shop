@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Product;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
@@ -111,7 +112,7 @@ class CartController extends Controller
         }
 
         $request->validate([
-            'discount_code' => 'nullable|string|max:30',
+            'discount_code' => 'nullable|string|max:40',
             'shipping_code' => 'nullable|string|max:30',
             'payment_method' => 'required|in:cod,momo',
 
@@ -134,8 +135,13 @@ class CartController extends Controller
         $discountCode = strtoupper(trim((string) $request->input('discount_code', '')));
         $shippingCode = strtoupper(trim((string) $request->input('shipping_code', '')));
 
-        [$discountAmount, $discountLabel] = $this->calculateDiscount($subtotal, $discountCode);
+        [$discountAmount, $discountLabel, $appliedCoupon] = $this->calculateDiscount($subtotal, $discountCode);
         [$shippingFee, $shippingLabel] = $this->calculateShippingFee($shippingCode);
+
+        // Nếu user có nhập mã nhưng không áp dụng được => báo lỗi rõ ràng
+        if ($discountCode !== '' && !$appliedCoupon) {
+            return redirect()->back()->withInput()->with('error', $discountLabel);
+        }
 
         $grandTotal = max(0, $subtotal - $discountAmount + $shippingFee);
 
@@ -148,11 +154,12 @@ class CartController extends Controller
         ));
 
         // Tạo đơn hàng + chi tiết đơn
+        $discountCodeToStore = $appliedCoupon ? $discountCode : null;
         $order = Order::create([
             'user_id' => $user->id,
             'subtotal' => $subtotal,
 
-            'discount_code' => $discountCode ?: null,
+            'discount_code' => $discountCodeToStore,
             'discount_amount' => $discountAmount,
 
             'shipping_code' => $shippingCode ?: null,
@@ -187,6 +194,18 @@ class CartController extends Controller
         // Xóa cart sau khi tạo order
         $cart->items()->delete();
         session()->forget('checkout_summary');
+
+        // Cập nhật số lượt đã dùng cho coupon hợp lệ
+        if ($appliedCoupon) {
+            $couponQuery = Coupon::query()->where('id', $appliedCoupon->id);
+
+            // Nếu có giới hạn lượt dùng thì chỉ tăng khi chưa đạt
+            if ($appliedCoupon->usage_limit !== null) {
+                $couponQuery->where('used_count', '<', $appliedCoupon->usage_limit)->increment('used_count');
+            } else {
+                $couponQuery->increment('used_count');
+            }
+        }
 
         if ($paymentMethod === 'momo') {
             return $this->redirectToMomo($order);
@@ -401,21 +420,60 @@ class CartController extends Controller
     }
 
     /**
-     * Trả về [số tiền giảm, nhãn hiển thị]
+     * Trả về [số tiền giảm, nhãn hiển thị, coupon đã áp dụng (hoặc null)]
      */
     private function calculateDiscount(float $subtotal, string $discountCode): array
     {
-        if ($discountCode === 'SALE10') {
-            $amount = round($subtotal * 0.10, 2);
-            return [min($amount, $subtotal), 'Giảm 10% (SALE10)'];
+        if ($discountCode === '') {
+            return [0.0, 'Không áp dụng', null];
         }
 
-        if ($discountCode === 'GIAM50K') {
-            $amount = 50000;
-            return [min($amount, $subtotal), 'Giảm 50.000đ (GIAM50K)'];
+        /** @var Coupon|null $coupon */
+        $coupon = Coupon::query()->where('code', $discountCode)->first();
+        if (!$coupon) {
+            return [0.0, 'Mã không hợp lệ', null];
         }
 
-        return [0.0, 'Không áp dụng'];
+        if (!$coupon->is_active) {
+            return [0.0, 'Mã đã tắt', null];
+        }
+
+        $now = now();
+        if ($coupon->starts_at && $now->lt($coupon->starts_at)) {
+            return [0.0, 'Mã chưa hiệu lực', null];
+        }
+        if ($coupon->ends_at && $now->gt($coupon->ends_at)) {
+            return [0.0, 'Mã đã hết hạn', null];
+        }
+
+        if ($coupon->min_subtotal !== null && $subtotal < (float) $coupon->min_subtotal) {
+            return [0.0, 'Chưa đạt đơn tối thiểu', null];
+        }
+
+        if ($coupon->usage_limit !== null && (int) $coupon->used_count >= (int) $coupon->usage_limit) {
+            return [0.0, 'Mã đã đạt giới hạn lượt dùng', null];
+        }
+
+        $amount = 0.0;
+        if ($coupon->type === 'percent') {
+            $amount = round($subtotal * ((float) $coupon->value / 100), 2);
+            if ($coupon->max_discount !== null) {
+                $amount = min($amount, (float) $coupon->max_discount);
+            }
+        } else {
+            // fixed
+            $amount = (float) $coupon->value;
+        }
+
+        $amount = min(max(0.0, $amount), $subtotal);
+
+        $label = $coupon->name ?: (
+            $coupon->type === 'percent'
+                ? sprintf('Giảm %s%% (%s)', rtrim(rtrim((string) $coupon->value, '0'), '.'), $coupon->code)
+                : sprintf('Giảm %sđ (%s)', number_format((float) $coupon->value, 0, ',', '.'), $coupon->code)
+        );
+
+        return [$amount, $label, $coupon];
     }
 
     /**
