@@ -210,9 +210,18 @@
                                 </div>
                             </div>
 
-                            <button type="submit" class="btn btn-primary btn-block" style="border-radius: 10px;">
-                                Xác nhận thanh toán
-                            </button>
+                            <div class="mb-3">
+                                <label class="small text-muted mb-1 d-block">Phương thức thanh toán</label>
+                                <div class="btn-group btn-group-sm d-flex" role="group" aria-label="Payment method">
+                                    <button type="submit" name="payment_method" value="momo" class="btn btn-primary" style="border-radius: 10px 0 0 10px;">
+                                        Thanh toán MoMo
+                                    </button>
+                                    <button type="submit" name="payment_method" value="cod" class="btn btn-outline-primary" style="border-radius: 0 10px 10px 0;">
+                                        Thanh toán COD
+                                    </button>
+                                </div>
+                                <small class="text-muted d-block mt-2">MoMo sẽ chuyển bạn sang trang thanh toán test.</small>
+                            </div>
                         </form>
                     </div>
                 </div>

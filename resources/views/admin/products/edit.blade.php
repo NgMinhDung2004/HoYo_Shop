@@ -71,6 +71,7 @@
                     <label class="custom-control-label" for="is_active">Đang bán</label>
                 </div>
             </div>
+
             <hr>
             <div class="d-flex justify-content-end">
                 <button type="submit" class="btn btn-primary">Cập nhật</button>

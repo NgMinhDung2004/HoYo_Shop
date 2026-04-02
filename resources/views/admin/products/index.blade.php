@@ -12,6 +12,35 @@
 </div>
 
 <div class="card">
+    <div class="card-body border-bottom">
+        <form method="GET" class="form-row align-items-end">
+            <div class="form-group col-md-4 mb-2">
+                <label class="small text-muted mb-1">Tìm theo tên</label>
+                <input type="text" name="q" value="{{ $q ?? '' }}" class="form-control form-control-sm" placeholder="Nhập tên sản phẩm...">
+            </div>
+            <div class="form-group col-md-3 mb-2">
+                <label class="small text-muted mb-1">Danh mục</label>
+                <select name="category_id" class="form-control form-control-sm">
+                    <option value="">Tất cả</option>
+                    @foreach($categories as $cat)
+                        <option value="{{ $cat->id }}" {{ (string)($categoryId ?? '') === (string)$cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group col-md-3 mb-2">
+                <label class="small text-muted mb-1">Trạng thái</label>
+                <select name="is_active" class="form-control form-control-sm">
+                    <option value="">Tất cả</option>
+                    <option value="1" {{ (string)($active ?? '') === '1' ? 'selected' : '' }}>Đang bán</option>
+                    <option value="0" {{ (string)($active ?? '') === '0' ? 'selected' : '' }}>Tạm tắt</option>
+                </select>
+            </div>
+            <div class="col-12 mb-2">
+                <button class="btn btn-outline-secondary btn-sm" type="submit">Lọc</button>
+                <a class="btn btn-link btn-sm" href="{{ route('admin.products.index') }}">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-bordered table-hover mb-0">

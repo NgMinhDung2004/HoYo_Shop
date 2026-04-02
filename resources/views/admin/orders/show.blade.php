@@ -19,6 +19,32 @@
                 <div class="text-muted small">{{ $order->user?->email ?? '' }}</div>
             </div>
             <div class="col-md-6 mb-3">
+                <h6 class="text-muted mb-2">Thanh toán</h6>
+                <div class="mb-2">
+                    <span class="badge badge-light">
+                        {{ ($order->payment_method ?? '—') === 'momo' ? 'MoMo' : (($order->payment_method ?? '') === 'cod' ? 'COD' : '—') }}
+                    </span>
+                    @php($pStatus = $order->payment_status ?? 'unpaid')
+                    @if($pStatus === 'paid')
+                        <span class="badge badge-success">Đã thanh toán</span>
+                    @elseif($pStatus === 'failed')
+                        <span class="badge badge-danger">Thất bại</span>
+                    @else
+                        <span class="badge badge-secondary">Chưa thanh toán</span>
+                    @endif
+                    @if($order->paid_at)
+                        <div class="text-muted small mt-1">Paid at: {{ $order->paid_at->format('d/m/Y H:i') }}</div>
+                    @endif
+                    @if(($order->payment_method ?? '') === 'momo' && ($order->momo_order_id || $order->momo_trans_id))
+                        <div class="text-muted small mt-1">
+                            MoMo order: <code>{{ $order->momo_order_id }}</code>
+                            @if($order->momo_trans_id)
+                                <span class="ml-2">trans: <code>{{ $order->momo_trans_id }}</code></span>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+
                 <h6 class="text-muted mb-2">Trạng thái đơn hàng</h6>
                 @php($statuses = \App\Models\Order::STATUSES)
                 @php($currentLabel = $statuses[$order->status] ?? $order->status)

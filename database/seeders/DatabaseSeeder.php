@@ -24,5 +24,8 @@ class DatabaseSeeder extends Seeder
 
         // Kiểm tra và tạo tài khoản admin nếu chưa tồn tại
         $this->call(AdminUserSeeder::class);
+
+        // Tạo dữ liệu mã giảm giá mẫu cho trang admin
+        $this->call(CouponSeeder::class);
     }
 }

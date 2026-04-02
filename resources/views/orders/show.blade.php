@@ -21,6 +21,13 @@
                 <h6 class="text-muted mb-2">Trạng thái</h6>
                 @php($label = \App\Models\Order::STATUSES[$order->status] ?? $order->status)
                 <span class="badge badge-info">{{ $label }}</span>
+                @if(($order->payment_method ?? '') === 'momo' && ($order->payment_status ?? '') !== 'paid' && in_array($order->status, ['awaiting_payment', 'payment_failed'], true))
+                    <div class="mt-2">
+                        <a href="{{ route('user.orders.momo.pay', $order->id) }}" class="btn btn-sm btn-primary" style="border-radius: 999px;">
+                            Thanh toán lại MoMo
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
 

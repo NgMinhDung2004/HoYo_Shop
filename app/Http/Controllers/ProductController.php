@@ -18,8 +18,21 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         if ($this->isAdminContext()) {
-            $products = Product::with('category')->oldest()->paginate(7);
-            return view('admin.products.index', compact('products'));
+            $q = trim((string) $request->query('q', ''));
+            $categoryId = $request->query('category_id');
+            $active = $request->query('is_active'); // 1|0|null
+
+            $products = Product::with(['category'])
+                ->when($q !== '', fn ($qb) => $qb->where('name', 'like', '%'.$q.'%'))
+                ->when($categoryId, fn ($qb) => $qb->where('category_id', $categoryId))
+                ->when($active !== null && $active !== '', fn ($qb) => $qb->where('is_active', (bool) ((int) $active)))
+                ->latest()
+                ->paginate(10)
+                ->withQueryString();
+
+            $categories = Category::orderBy('name')->get();
+
+            return view('admin.products.index', compact('products', 'categories', 'q', 'categoryId', 'active'));
         }
 
         // Route hiển thị cho user: chặn admin vào giao diện user
@@ -43,6 +56,7 @@ class ProductController extends Controller
     public function create()
     {
         $categories = Category::orderBy('name')->get();
+
         return view('admin.products.create', compact('categories'));
     }
 
@@ -76,7 +90,7 @@ class ProductController extends Controller
             $data['image'] = $request->file('image')->store('products', 'public');
         }
 
-        Product::create($data);
+        $product = Product::create($data);
 
         return redirect()->route('admin.products.index')
             ->with('success', 'Đã thêm sản phẩm thành công.');
@@ -102,6 +116,7 @@ class ProductController extends Controller
     public function edit(Product $product)
     {
         $categories = Category::orderBy('name')->get();
+
         return view('admin.products.edit', compact('product', 'categories'));
     }
 

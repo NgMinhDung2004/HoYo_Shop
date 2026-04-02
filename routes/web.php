@@ -36,6 +36,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
     Route::get('/admin/orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
     Route::patch('/admin/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.update_status');
+
+    // Mã giảm giá / users / tài khoản
+    Route::resource('/admin/coupons', \App\Http\Controllers\AdminCouponController::class, ['as' => 'admin']);
+    Route::resource('/admin/users', \App\Http\Controllers\AdminUserController::class, ['as' => 'admin'])->only(['index', 'edit', 'update']);
+    Route::get('/admin/account', [\App\Http\Controllers\AdminAccountController::class, 'edit'])->name('admin.account.edit');
+    Route::put('/admin/account', [\App\Http\Controllers\AdminAccountController::class, 'update'])->name('admin.account.update');
 });
 
 // Serve product images from storage (with cache; mime by extension to avoid 500 on .webp/Windows)
@@ -67,6 +73,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/cart/update/{cartItem}', [CartController::class, 'update'])->name('user.cart.update');
     Route::delete('/cart/remove/{cartItem}', [CartController::class, 'remove'])->name('user.cart.remove');
     Route::post('/cart/checkout', [CartController::class, 'checkout'])->name('user.cart.checkout');
+
+    // MoMo payment
+    Route::get('/payment/momo/callback', [CartController::class, 'momoCallback'])->name('user.payment.momo.callback');
+    Route::post('/payment/momo/ipn', [CartController::class, 'momoIpn'])->name('user.payment.momo.ipn');
+    Route::get('/orders/{order}/pay/momo', [CartController::class, 'payAgainMomo'])->name('user.orders.momo.pay');
+
     Route::get('/orders', [OrderController::class, 'index'])->name('user.orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('user.orders.show');
 });

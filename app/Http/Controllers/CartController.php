@@ -9,6 +9,8 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class CartController extends Controller
 {
@@ -111,6 +113,7 @@ class CartController extends Controller
         $request->validate([
             'discount_code' => 'nullable|string|max:30',
             'shipping_code' => 'nullable|string|max:30',
+            'payment_method' => 'required|in:cod,momo',
 
             // Vị trí/địa chỉ nhận hàng
             'province' => 'required|string|max:120',
@@ -123,6 +126,8 @@ class CartController extends Controller
             'ward.required' => 'Vui lòng nhập Phường/Xã.',
             'street_address.required' => 'Vui lòng nhập địa chỉ cụ thể.',
         ]);
+
+        $paymentMethod = (string) $request->input('payment_method');
 
         $subtotal = (float) $cart->total;
 
@@ -161,7 +166,9 @@ class CartController extends Controller
             'street_address' => $request->input('street_address'),
             'full_address' => $fullAddress,
 
-            'status' => 'pending',
+            'status' => $paymentMethod === 'momo' ? 'awaiting_payment' : 'pending',
+            'payment_method' => $paymentMethod,
+            'payment_status' => $paymentMethod === 'momo' ? 'unpaid' : 'unpaid',
         ]);
 
         foreach ($cart->items as $item) {
@@ -181,8 +188,216 @@ class CartController extends Controller
         $cart->items()->delete();
         session()->forget('checkout_summary');
 
+        if ($paymentMethod === 'momo') {
+            return $this->redirectToMomo($order);
+        }
+
         return redirect()->route('user.orders.index')
-            ->with('success', 'Đã tạo đơn hàng thành công. Mã đơn: #' . $order->id);
+            ->with('success', 'Đã tạo đơn hàng thành công. Mã đơn: #' . $order->id . ' (COD)');
+    }
+
+    public function payAgainMomo(Order $order)
+    {
+        if (Auth::check() && Auth::user()->is_admin) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        abort_unless($order->user_id === Auth::id(), 403);
+
+        if (($order->payment_method ?? '') !== 'momo') {
+            return redirect()->route('user.orders.show', $order->id)->with('error', 'Đơn này không dùng MoMo.');
+        }
+
+        if (($order->payment_status ?? '') === 'paid') {
+            return redirect()->route('user.orders.show', $order->id)->with('success', 'Đơn này đã thanh toán.');
+        }
+
+        // Cho phép tạo giao dịch MoMo mới cho cùng đơn
+        $order->update([
+            'status' => 'awaiting_payment',
+            'payment_status' => 'unpaid',
+            'momo_result_code' => null,
+            'momo_message' => null,
+            'momo_trans_id' => null,
+        ]);
+
+        return $this->redirectToMomo($order);
+    }
+
+    public function momoCallback(Request $request)
+    {
+        $resultCode = (string) $request->input('resultCode', '');
+        $momoOrderId = (string) $request->input('orderId', '');
+        $message = (string) $request->input('message', '');
+        $transId = (string) $request->input('transId', '');
+
+        $order = $this->findOrderFromMomoOrderId($momoOrderId);
+        if (!$order) {
+            return redirect()->route('user.orders.index')->with('error', 'Không tìm thấy đơn hàng cho callback MoMo.');
+        }
+
+        abort_unless($order->user_id === Auth::id(), 403);
+
+        if ($resultCode === '0') {
+            $order->update([
+                'status' => 'pending',
+                'payment_status' => 'paid',
+                'momo_trans_id' => $transId ?: $order->momo_trans_id,
+                'momo_result_code' => $resultCode,
+                'momo_message' => $message ?: $order->momo_message,
+                'paid_at' => now(),
+            ]);
+
+            return redirect()->route('user.orders.show', $order->id)
+                ->with('success', 'Thanh toán MoMo thành công cho đơn #' . $order->id);
+        }
+
+        $order->update([
+            'status' => 'payment_failed',
+            'payment_status' => 'failed',
+            'momo_trans_id' => $transId ?: $order->momo_trans_id,
+            'momo_result_code' => $resultCode,
+            'momo_message' => $message ?: $order->momo_message,
+        ]);
+
+        return redirect()->route('user.orders.show', $order->id)
+            ->with('error', 'Thanh toán MoMo không thành công. Bạn có thể thử thanh toán lại.');
+    }
+
+    public function momoIpn(Request $request)
+    {
+        Log::info('MoMo IPN', $request->all());
+
+        $resultCode = (string) $request->input('resultCode', '');
+        $momoOrderId = (string) $request->input('orderId', '');
+        $message = (string) $request->input('message', '');
+        $transId = (string) $request->input('transId', '');
+
+        $order = $this->findOrderFromMomoOrderId($momoOrderId);
+        if (!$order) {
+            return response()->json(['resultCode' => 0, 'message' => 'Order not found']);
+        }
+
+        if ($resultCode === '0') {
+            $order->update([
+                'status' => 'pending',
+                'payment_status' => 'paid',
+                'momo_trans_id' => $transId ?: $order->momo_trans_id,
+                'momo_result_code' => $resultCode,
+                'momo_message' => $message ?: $order->momo_message,
+                'paid_at' => $order->paid_at ?? now(),
+            ]);
+        } else {
+            $order->update([
+                'status' => 'payment_failed',
+                'payment_status' => 'failed',
+                'momo_trans_id' => $transId ?: $order->momo_trans_id,
+                'momo_result_code' => $resultCode,
+                'momo_message' => $message ?: $order->momo_message,
+            ]);
+        }
+
+        return response()->json(['resultCode' => 0, 'message' => 'Received']);
+    }
+
+    protected function redirectToMomo(Order $order)
+    {
+        $endpoint = (string) config('momo.endpoint');
+        $partnerCode = (string) config('momo.partner_code');
+        $accessKey = (string) config('momo.access_key');
+        $secretKey = (string) config('momo.secret_key');
+        $requestType = (string) config('momo.request_type', 'payWithATM');
+        $lang = (string) config('momo.lang', 'vi');
+
+        $redirectUrl = route('user.payment.momo.callback');
+        $ipnUrl = route('user.payment.momo.ipn');
+
+        $momoOrderId = time() . '_' . $order->id;
+        $requestId = uniqid('', true);
+        $orderInfo = "Thanh toán đơn hàng #{$order->id}";
+        $amount = (string) max(1000, (int) round((float) $order->total));
+        $extraData = '';
+
+        $rawHash = "accessKey={$accessKey}&amount={$amount}&extraData={$extraData}&ipnUrl={$ipnUrl}"
+            . "&orderId={$momoOrderId}&orderInfo={$orderInfo}&partnerCode={$partnerCode}"
+            . "&redirectUrl={$redirectUrl}&requestId={$requestId}&requestType={$requestType}";
+        $signature = hash_hmac('sha256', $rawHash, $secretKey);
+
+        $payload = [
+            'partnerCode' => $partnerCode,
+            'partnerName' => 'HoYo Shop',
+            'storeId' => 'HoYoShop',
+            'requestId' => $requestId,
+            'amount' => $amount,
+            'orderId' => $momoOrderId,
+            'orderInfo' => $orderInfo,
+            'redirectUrl' => $redirectUrl,
+            'ipnUrl' => $ipnUrl,
+            'lang' => $lang,
+            'extraData' => $extraData,
+            'requestType' => $requestType,
+            'signature' => $signature,
+        ];
+
+        Log::info('MoMo create payment payload', ['order_id' => $order->id, 'payload' => $payload]);
+
+        try {
+            $response = Http::withHeaders(['Content-Type' => 'application/json; charset=UTF-8'])
+                ->withoutVerifying()
+                ->post($endpoint, $payload);
+
+            if (!$response->successful()) {
+                Log::error('MoMo create payment failed', [
+                    'order_id' => $order->id,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return redirect()->route('user.orders.show', $order->id)
+                    ->with('error', 'Không thể kết nối MoMo (' . $response->status() . '). Vui lòng thử lại.');
+            }
+
+            $json = $response->json();
+            Log::info('MoMo create payment response', ['order_id' => $order->id, 'response' => $json]);
+
+            $payUrl = $json['payUrl'] ?? null;
+            if (!$payUrl) {
+                $msg = $json['message'] ?? 'MoMo không trả về payUrl.';
+                return redirect()->route('user.orders.show', $order->id)
+                    ->with('error', 'Không tạo được link thanh toán MoMo: ' . $msg);
+            }
+
+            $order->update([
+                'momo_request_id' => $requestId,
+                'momo_order_id' => $momoOrderId,
+                'momo_result_code' => null,
+                'momo_message' => null,
+                'momo_trans_id' => null,
+            ]);
+
+            return redirect()->away($payUrl);
+        } catch (\Throwable $e) {
+            Log::error('MoMo request exception', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            return redirect()->route('user.orders.show', $order->id)
+                ->with('error', 'Lỗi khi tạo thanh toán MoMo: ' . $e->getMessage());
+        }
+    }
+
+    protected function findOrderFromMomoOrderId(string $momoOrderId): ?Order
+    {
+        if ($momoOrderId === '') {
+            return null;
+        }
+
+        // Nếu MoMo trả về orderId dạng "time_orderId"
+        if (str_contains($momoOrderId, '_')) {
+            $parts = explode('_', $momoOrderId);
+            $id = (int) end($parts);
+            return $id > 0 ? Order::find($id) : null;
+        }
+
+        // Fallback: tìm theo cột momo_order_id (nếu MoMo trả về đúng chuỗi đã lưu)
+        return Order::where('momo_order_id', $momoOrderId)->first();
     }
 
     /**

@@ -303,6 +303,149 @@
             border-radius: 0.15rem;
         }
 
+        /* Danh sách sản phẩm dạng grid giống Shopee */
+        .shopee-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+        @media (min-width: 576px) {
+            .shopee-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (min-width: 992px) {
+            .shopee-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        }
+
+        .shopee-card {
+            background: #fff;
+            border: 1px solid rgba(0, 0, 0, 0.09);
+            border-radius: 0.2rem;
+            overflow: hidden;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            text-decoration: none !important;
+            color: inherit;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.15s ease;
+        }
+        .shopee-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+            border-color: rgba(238, 77, 45, 0.65);
+        }
+        .shopee-card--disabled {
+            opacity: 0.72;
+            cursor: not-allowed;
+        }
+        .shopee-card--disabled:hover {
+            transform: none;
+            box-shadow: none;
+            border-color: rgba(0, 0, 0, 0.09);
+        }
+
+        .shopee-card-img {
+            position: relative;
+            width: 100%;
+            padding-bottom: 100%;
+            background: #fafafa;
+        }
+        .shopee-card-img img {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            max-width: 100%;
+            max-height: 100%;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #fff;
+        }
+        .shopee-tag {
+            position: absolute;
+            top: 0.35rem;
+            left: 0.35rem;
+            font-size: 0.62rem;
+            font-weight: 700;
+            padding: 0.12rem 0.35rem;
+            border-radius: 0.15rem;
+            background: #ee4d2d;
+            color: #fff;
+            letter-spacing: 0.2px;
+        }
+        .shopee-tag--sub {
+            background: rgba(0, 0, 0, 0.55);
+            font-weight: 600;
+            max-width: calc(100% - 0.7rem);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .shopee-card-body {
+            padding: 0.45rem 0.55rem 0.6rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+        }
+        .shopee-card-title {
+            font-size: 0.92rem;
+            line-height: 1.35;
+            font-weight: 700;
+            color: rgba(0, 0, 0, 0.87);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 2.7em;
+        }
+        .shopee-card-desc {
+            margin-top: 0.2rem;
+            font-size: 0.72rem;
+            line-height: 1.35;
+            color: rgba(0, 0, 0, 0.62);
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 4.05em; /* 3 lines */
+        }
+        .shopee-card-bottom {
+            margin-top: auto;
+            padding-top: 0.35rem;
+        }
+        .shopee-card-price {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #ee4d2d;
+        }
+        .shopee-card-meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-top: 0.15rem;
+            font-size: 0.68rem;
+            color: rgba(0, 0, 0, 0.55);
+        }
+        .shopee-chip {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.62rem;
+            font-weight: 700;
+            padding: 0.12rem 0.35rem;
+            border-radius: 999px;
+            background: rgba(238, 77, 45, 0.1);
+            color: #ee4d2d;
+            margin-top: 0.35rem;
+            width: fit-content;
+            max-width: 100%;
+        }
+        .shopee-chip span {
+            display: inline-block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
+
         /* Nút phụ kiểu mall (viền cam Shopee, không đổi màu primary site trong main) */
         .btn-shopee-ghost {
             border-radius: 0.2rem;

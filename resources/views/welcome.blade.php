@@ -30,32 +30,63 @@
     </div>
 </div>
 
-<div class="row">
-    @forelse ($products as $product)
-    <div class="col-sm-6 col-md-4 col-lg-3 mb-4 product-card-col">
-        <div class="card h-100 product-card">
-            <div class="card-body text-center d-flex flex-column">
-                @if($product->image)
-                    <img src="/images/products/{{ basename($product->image) }}" alt="{{ $product->name }}" class="img-fluid mb-2 mx-auto" style="max-height: 120px; width: auto; object-fit: contain;" loading="lazy">
-                @endif
-                <h5 class="card-title mb-2">{{ $product->name }}</h5>
-                <p class="card-text small text-muted product-card-desc mb-0">{{ Str::limit($product->description, 80) }}</p>
-                <p class="card-text mb-1 mt-3"><strong>{{ number_format($product->price, 0, ',', '.') }}₫</strong></p>
-                <p class="card-text small text-muted mb-2">Danh mục: {{ optional($product->category)->name }}</p>
-                @auth
-                <a href="{{ route('products.show', $product->id) }}" class="btn btn-primary btn-view-detail">Xem chi tiết</a>
-                @else
-                <a href="{{ route('login') }}" class="btn btn-outline-primary btn-view-detail">Đăng nhập để xem</a>
-                @endauth
-            </div>
-        </div>
+@if($products->isEmpty())
+    <p class="text-muted mb-0">Chưa có sản phẩm nào.</p>
+@else
+    <div class="shopee-grid">
+        @foreach ($products as $product)
+            @php
+                $isAvailable = (bool) $product->is_active && (int) $product->quantity > 0;
+                $categoryName = optional($product->category)->name;
+                $href = auth()->check() ? route('products.show', $product->id) : route('login');
+            @endphp
+
+            @if($isAvailable)
+                <a href="{{ $href }}" class="shopee-card">
+                    <div class="shopee-card-img">
+                        @if($product->image)
+                            <img src="/images/products/{{ basename($product->image) }}" alt="{{ $product->name }}" loading="lazy" onerror="this.style.display='none';">
+                        @endif
+                    </div>
+                    <div class="shopee-card-body">
+                        <div class="shopee-card-title">{{ $product->name }}</div>
+                        <div class="shopee-card-desc">
+                            {{ \Illuminate\Support\Str::limit((string) $product->description, 120) }}
+                        </div>
+                        <div class="shopee-card-bottom">
+                            <div class="shopee-card-price">₫{{ number_format($product->price, 0, ',', '.') }}</div>
+                            <div class="shopee-card-meta">
+                                <span>{{ $categoryName ?: 'HoYo Shop' }}</span>
+                                <span>{{ auth()->check() ? 'Xem chi tiết' : 'Đăng nhập để xem' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            @else
+                <div class="shopee-card shopee-card--disabled">
+                    <div class="shopee-card-img">
+                        @if($product->image)
+                            <img src="/images/products/{{ basename($product->image) }}" alt="{{ $product->name }}" loading="lazy" onerror="this.style.display='none';">
+                        @endif
+                        <span class="shopee-tag shopee-tag--sub">Hết hàng</span>
+                    </div>
+                    <div class="shopee-card-body">
+                        <div class="shopee-card-title">{{ $product->name }}</div>
+                        <div class="shopee-card-desc">
+                            {{ \Illuminate\Support\Str::limit((string) $product->description, 120) }}
+                        </div>
+                        <div class="shopee-card-bottom">
+                            <div class="shopee-card-price">₫{{ number_format($product->price, 0, ',', '.') }}</div>
+                            @if($categoryName)
+                                <div class="shopee-chip"><span>{{ $categoryName }}</span></div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
+        @endforeach
     </div>
-    @empty
-    <div class="col-12">
-        <p class="text-muted">Chưa có sản phẩm nào.</p>
-    </div>
-    @endforelse
-</div>
+@endif
 
 <div class="d-flex justify-content-center mt-4">
     {{ $products->links() }}
